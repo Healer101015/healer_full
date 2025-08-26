@@ -1,36 +1,58 @@
-import { useState } from "react";
-import { api } from "../api";
+import { useContext, useRef, useState } from "react";
+import { AuthContext } from "../context/AuthContext";
+import { createPost } from "../api"; // Importa a função da API
 
-export default function CreatePost({ onCreated }){
-  const [text, setText] = useState("");
+export default function CreatePost() {
+  const { user } = useContext(AuthContext);
+  const desc = useRef();
   const [file, setFile] = useState(null);
-  const [loading, setLoading] = useState(false);
 
-  async function submit(e){
+  const submitHandler = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    try{
-      if(file){
-        const fd = new FormData();
-        fd.append("text", text);
-        fd.append("media", file);
-        await api.post("/posts/media", fd, { headers: { "Content-Type": "multipart/form-data" } });
-      }else{
-        await api.post("/posts", { text });
-      }
-      setText(""); setFile(null);
-      onCreated && onCreated();
-    }finally{ setLoading(false); }
-  }
+    const newPost = {
+      // O frontend só precisa enviar a descrição.
+      // O backend cuidará de adicionar o userId e o username com base no token.
+      desc: desc.current.value,
+    };
+    if (file) {
+      // Lógica para upload de arquivo (ex: para Firebase, AWS S3) iria aqui.
+      // Após o upload, você adicionaria o URL da imagem a newPost.img.
+      // Exemplo:
+      // const imageUrl = await uploadFile(file);
+      // newPost.img = imageUrl;
+      console.log("Lógica de upload de arquivo a ser implementada.");
+    }
+    try {
+      await createPost(newPost);
+      window.location.reload(); // Recarrega para ver o novo post
+    } catch (err) {
+      console.error("Falha ao criar o post:", err);
+    }
+  };
 
   return (
-    <form onSubmit={submit} className="card p-4 mb-4">
-      <textarea className="w-full resize-none outline-none" rows="3"
-        placeholder="No que você está pensando?" value={text} onChange={e=>setText(e.target.value)} />
-      <div className="flex items-center justify-between mt-2">
-        <input type="file" accept="image/*,video/*" onChange={e=>setFile(e.target.files[0] || null)} />
-        <button disabled={loading} className="bg-blue-600 text-white px-3 py-1 rounded">{loading? "Publicando..." : "Publicar"}</button>
+    <div className="w-full rounded-lg shadow-md p-4 mb-6">
+      <div className="flex items-center">
+        <img
+          className="w-12 h-12 rounded-full object-cover mr-4"
+          src={user.profilePicture || "/path/to/default/avatar.png"}
+          alt=""
+        />
+        <input
+          placeholder={`No que você está pensando, ${user.username}?`}
+          className="w-full focus:outline-none"
+          ref={desc}
+        />
       </div>
-    </form>
-  )
+      <hr className="my-4" />
+      <form className="flex items-center justify-between" onSubmit={submitHandler}>
+        <div className="flex">
+          {/* Opções para adicionar foto, tag, etc. */}
+        </div>
+        <button className="bg-green-500 text-white font-medium rounded-md py-2 px-4 hover:bg-green-600" type="submit">
+          Compartilhar
+        </button>
+      </form>
+    </div>
+  );
 }

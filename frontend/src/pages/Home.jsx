@@ -1,46 +1,42 @@
-import { useEffect, useState, useCallback } from "react";
-import Navbar from "../components/Navbar.jsx";
-import Sidebar from "../components/Sidebar.jsx";
-import CreatePost from "../components/CreatePost.jsx";
-import PostCard from "../components/PostCard.jsx";
-import { api } from "../api";
+import { useEffect, useState, useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
+import { fetchTimelinePosts, fetchUserPosts } from "../api"; // Importa as funções da API
+import PostCard from "../components/PostCard";
+import CreatePost from "../components/CreatePost";
+import Sidebar from "../components/Sidebar";
+import Navbar from "../components/Navbar";
 
-export default function Home() {
+export default function Home({ username }) {
   const [posts, setPosts] = useState([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
+  const { user } = useContext(AuthContext);
 
-  const loadPosts = useCallback(async () => {
-    if (!hasMore) return;
-    const { data } = await api.get(`/posts?page=${page}`);
-    setPosts(prev => [...prev, ...data]);
-    setHasMore(data.length > 0);
-    setPage(prev => prev + 1);
-  }, [page, hasMore]);
-
-  useEffect(() => { loadPosts(); }, []);
-
-  // Lógica para o infinite scroll
   useEffect(() => {
-    const handleScroll = () => {
-      if (window.innerHeight + document.documentElement.scrollTop < document.documentElement.offsetHeight - 500) return;
-      loadPosts();
+    const fetchPosts = async () => {
+      try {
+        // A lógica agora usa as funções da API centralizada e a rota segura da timeline.
+        const res = username
+          ? await fetchUserPosts(username)
+          : await fetchTimelinePosts();
+        setPosts(res.data);
+      } catch (error) {
+        console.error("Falha ao buscar posts:", error);
+      }
     };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [loadPosts]);
+    fetchPosts();
+  }, [username, user._id]);
 
   return (
-    <div>
+    <>
       <Navbar />
-      <div className="container-healer grid grid-cols-12 gap-6 mt-6">
-        <div className="col-span-3"><Sidebar /></div>
-        <div className="col-span-6 space-y-4">
-          <CreatePost onCreated={() => { setPosts([]); setPage(1); loadPosts(); }} />
-          {posts.map(p => <PostCard key={p._id} post={p} onChanged={() => { setPosts([]); setPage(1); loadPosts(); }} />)}
+      <div className="flex">
+        <Sidebar />
+        <div className="flex-[9] p-4">
+          <CreatePost />
+          {posts.map((p) => (
+            <PostCard key={p._id} post={p} />
+          ))}
         </div>
-        <div className="col-span-3"><div className="card p-4">Trends</div></div>
       </div>
-    </div>
+    </>
   );
 }

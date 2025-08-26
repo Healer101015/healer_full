@@ -1,13 +1,39 @@
-import axios from "axios";
+import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
+// Cria uma instância do Axios com a URL base da sua API.
+const API = axios.create({ baseURL: 'http://localhost:8800/api' });
 
-export const api = axios.create({
-  baseURL: API_URL + "/api",
+// Interceptor de requisição: será executado antes de cada chamada à API.
+API.interceptors.request.use((req) => {
+  // Pega o usuário do localStorage.
+  const user = JSON.parse(localStorage.getItem('user'));
+
+  // Se o usuário e o token existirem, anexa o token ao cabeçalho 'token'.
+  if (user && user.accessToken) {
+    req.headers.token = `Bearer ${user.accessToken}`;
+  }
+
+  return req;
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
-  if (token) config.headers.Authorization = "Bearer " + token;
-  return config;
-});
+// --- Funções da API ---
+
+// Autenticação
+export const login = (formData) => API.post('/auth/login', formData);
+export const register = (formData) => API.post('/auth/register', formData);
+
+// Usuários
+// Adicionada função para buscar um usuário pelo nome de usuário ou ID.
+export const fetchUser = (identifier) => {
+  const param = identifier.includes('@') ? 'email' : 'username';
+  return API.get(`/users?${param}=${identifier}`);
+}
+
+// Posts
+export const fetchTimelinePosts = () => API.get('/posts/timeline/me');
+export const fetchUserPosts = (username) => API.get(`/posts/profile/${username}`);
+export const createPost = (newPost) => API.post('/posts', newPost);
+export const likePost = (id) => API.put(`/posts/${id}/like`);
+export const deletePost = (id) => API.delete(`/posts/${id}`);
+
+export default API;

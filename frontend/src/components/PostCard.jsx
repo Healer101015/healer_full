@@ -1,43 +1,67 @@
-import { useState } from "react";
-import { api } from "../api";
-import { formatDistanceToNow } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { useContext, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { format } from "timeago.js";
+import { AuthContext } from "../context/AuthContext";
+import { likePost } from "../api"; // Importa a função da API
 
-export default function PostCard({ post, onChanged }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editText, setEditText] = useState(post.text);
+export default function PostCard({ post }) {
+  const [like, setLike] = useState(post.likes.length);
+  const [isLiked, setIsLiked] = useState(false);
+  const { user: currentUser } = useContext(AuthContext);
 
-  async function deletePost() {
-    if (window.confirm("Tem certeza que quer deletar este post?")) {
-      await api.delete(`/posts/${post._id}`);
-      onChanged && onChanged();
+  useEffect(() => {
+    // Verifica se o usuário atual já curtiu o post
+    setIsLiked(post.likes.includes(currentUser._id));
+  }, [currentUser._id, post.likes]);
+
+  const likeHandler = async () => {
+    try {
+      // Chama a API para curtir/descurtir. O backend sabe quem é o usuário.
+      await likePost(post._id);
+      setLike(isLiked ? like - 1 : like + 1);
+      setIsLiked(!isLiked);
+    } catch (err) {
+      console.error("Falha ao curtir o post:", err)
     }
-  }
-
-  async function handleEdit() {
-    await api.put(`/posts/${post._id}`, { text: editText });
-    setIsEditing(false);
-    onChanged && onChanged();
-  }
+  };
 
   return (
-    <div className="card p-4">
-      {/* ...código do cabeçalho do post... */}
-      {isEditing ? (
-        <textarea value={editText} onChange={e => setEditText(e.target.value)} className="w-full border rounded p-2 my-2"></textarea>
-      ) : (
-        <p className="mb-2">{post.text}</p>
-      )}
-      {/* ...código de mídia... */}
-      <div className="flex justify-end gap-2">
-        {isEditing ? (
-          <button onClick={handleEdit} className="text-sm text-blue-500">Salvar</button>
-        ) : (
-          <button onClick={() => setIsEditing(true)} className="text-sm">Editar</button>
-        )}
-        <button onClick={deletePost} className="text-sm text-red-500">Deletar</button>
+    <div className="w-full rounded-lg shadow-md my-8">
+      <div className="p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <Link to={`/profile/${post.username}`}>
+              <img
+                className="w-8 h-8 rounded-full object-cover"
+                src={post.userProfilePicture || "/path/to/default/avatar.png"}
+                alt=""
+              />
+            </Link>
+            <span className="font-medium mx-2">{post.username}</span>
+            <span className="text-xs text-gray-500">{format(post.createdAt)}</span>
+          </div>
+          <div>{/* Ícone de mais opções */}</div>
+        </div>
+        <div className="my-4">
+          <span>{post?.desc}</span>
+          <img className="mt-4 max-h-96 w-full object-contain" src={post.img || ""} alt="" />
+        </div>
+        <div className="flex items-center">
+          <img
+            className="w-6 h-6 mr-1 cursor-pointer"
+            src="/assets/like.png"
+            onClick={likeHandler}
+            alt="Like"
+          />
+          <img
+            className="w-6 h-6 mr-1 cursor-pointer"
+            src="/assets/heart.png"
+            onClick={likeHandler}
+            alt="Heart"
+          />
+          <span className="text-sm">{like} pessoas curtiram</span>
+        </div>
       </div>
-      {/* ...código de likes e comentários... */}
     </div>
   );
 }

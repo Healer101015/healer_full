@@ -1,45 +1,46 @@
-import { Link, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { api } from "../api";
+import { Link } from "react-router-dom";
+import { useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
+// A importação incorreta da API foi removida.
 
 export default function Navbar() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState([]);
-
-  useEffect(() => {
-    if (searchQuery.trim() === "") {
-      setSearchResults([]);
-      return;
-    }
-    const timer = setTimeout(() => {
-      api.get(`/users/search?q=${searchQuery}`).then(r => setSearchResults(r.data));
-    }, 300); // Debounce para evitar muitas requisições
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+  const { user } = useContext(AuthContext);
 
   return (
-    <div className="bg-white border-b shadow-sm sticky top-0 z-10">
-      <div className="container-healer flex items-center justify-between py-2">
-        <Link to="/" className="font-bold text-xl">Healer</Link>
-        <div className="relative">
+    <div className="h-12 w-full bg-blue-500 flex items-center sticky top-0 z-50">
+      <div className="flex-[3]">
+        <Link to="/" style={{ textDecoration: "none" }}>
+          <span className="text-2xl ml-5 font-bold text-white cursor-pointer">
+            Healer
+          </span>
+        </Link>
+      </div>
+
+      <div className="flex-[5]">
+        <div className="w-full h-8 bg-white rounded-full flex items-center">
+          <span className="material-icons text-xl ml-2">search</span>
           <input
-            placeholder="Pesquisar..."
-            className="bg-gray-100 rounded px-3 py-1 w-64"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Pesquisar por amigos, posts ou vídeos"
+            className="border-none w-10/12 focus:outline-none"
           />
-          {searchResults.length > 0 && (
-            <div className="absolute bg-white shadow-lg rounded mt-1 w-full">
-              {searchResults.map(user => (
-                <Link to={`/profile/${user._id}`} key={user._id} className="p-2 flex items-center gap-2 hover:bg-gray-100">
-                  <img src={user.avatarUrl || 'https://via.placeholder.com/32'} className="w-8 h-8 rounded-full" />
-                  <span>{user.name}</span>
-                </Link>
-              ))}
-            </div>
-          )}
         </div>
-        {/* ...resto do Navbar... */}
+      </div>
+
+      <div className="flex-[4] flex items-center justify-around text-white">
+        <div className="space-x-4">
+          <span className="cursor-pointer">Homepage</span>
+          <span className="cursor-pointer">Timeline</span>
+        </div>
+        <div className="flex space-x-4">
+          {/* Icons */}
+        </div>
+        <Link to={`/profile/${user.username}`}>
+          <img
+            src={user.profilePicture || "/assets/person/1.jpeg"}
+            alt=""
+            className="w-8 h-8 rounded-full object-cover cursor-pointer"
+          />
+        </Link>
       </div>
     </div>
   );

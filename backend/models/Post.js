@@ -1,30 +1,31 @@
-// src/models/Post.js
-import mongoose from "mongoose";
+const mongoose = require("mongoose");
 
-const CommentSchema = new mongoose.Schema({
-  user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-  text: { type: String, required: true },
-  // Funcionalidade: Respostas a comentários (aninhamento)
-  replies: [{ type: mongoose.Schema.Types.ObjectId, ref: "Comment" }]
-}, { timestamps: true });
-
-const PostSchema = new mongoose.Schema({
-  user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-  text: { type: String, default: "" },
-  mediaUrl: { type: String, default: "" },
-  mediaType: { type: String, enum: ["image", "video", ""], default: "" },
-  // Funcionalidade: Reações diversas, não apenas "like"
-  likes: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-  reactions: {
-    love: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-    haha: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-    wow: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-    sad: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-    angry: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }]
+// O esquema de Post foi atualizado para incluir o userId.
+// Esta é uma maneira muito mais robusta e segura de associar posts a usuários
+// do que usar apenas o nome de usuário, que pode mudar.
+const PostSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: String,
+      required: true,
+    },
+    username: {
+      type: String,
+      required: true,
+    },
+    desc: {
+      type: String,
+      max: 500,
+    },
+    img: {
+      type: String,
+    },
+    likes: {
+      type: Array,
+      default: [],
+    },
   },
-  // Funcionalidade: Posts compartilhados
-  sharedFrom: { type: mongoose.Schema.Types.ObjectId, ref: "Post" },
-  comments: [CommentSchema]
-}, { timestamps: true });
+  { timestamps: true }
+);
 
-export default mongoose.model("Post", PostSchema);
+module.exports = mongoose.model("Post", PostSchema);

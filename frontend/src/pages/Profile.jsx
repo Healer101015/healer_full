@@ -1,45 +1,63 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import Navbar from "../components/Navbar.jsx";
-import PostCard from "../components/PostCard.jsx";
-import { api } from "../api";
+import { fetchUser, fetchUserPosts } from "../api"; // Importações corrigidas
+import PostCard from "../components/PostCard";
+import CreatePost from "../components/CreatePost";
+import Sidebar from "../components/Sidebar";
+import Navbar from "../components/Navbar";
 
 export default function Profile() {
-  const { id } = useParams();
-  const [data, setData] = useState(null);
+  const [user, setUser] = useState({});
+  const [posts, setPosts] = useState([]);
+  const { username } = useParams();
 
-  async function load() { const { data } = await api.get(`/users/${id}`); setData(data); }
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        const userRes = await fetchUser(username);
+        setUser(userRes.data);
 
-  if (!data) return <div>Carregando...</div>;
+        const postsRes = await fetchUserPosts(username);
+        setPosts(postsRes.data);
+      } catch (error) {
+        console.error("Falha ao buscar dados do perfil:", error);
+      }
+    };
+    fetchUserData();
+  }, [username]);
 
   return (
-    <div>
+    <>
       <Navbar />
-      {/* Componente de Cabeçalho do Perfil com Foto de Capa */}
-      <div className="h-48 bg-gray-300" style={{ backgroundImage: `url(${data.user.coverUrl})` }}></div>
-      <div className="container-healer mt-6">
-        <div className="card p-6 mb-6 flex items-center gap-4 -mt-16 bg-white">
-          <img src={data.user.avatarUrl || 'https://via.placeholder.com/80'} className="w-20 h-20 rounded-full border-4 border-white" />
-          <div>
-            <div className="text-2xl font-bold">{data.user.name}</div>
-            <div className="text-gray-600">{data.user.bio}</div>
-            {/* Exibe amigos em comum */}
-            <div className="text-sm text-gray-500">{data.commonFriends.length} amigos em comum</div>
+      <div className="flex">
+        <Sidebar />
+        <div className="flex-[9]">
+          <div className="h-80 relative">
+            <img
+              className="w-full h-64 object-cover"
+              src={user.coverPicture || "/assets/post/3.jpeg"}
+              alt=""
+            />
+            <img
+              className="w-36 h-36 rounded-full object-cover absolute left-0 right-0 m-auto top-36 border-4 border-white"
+              src={user.profilePicture || "/assets/person/7.jpeg"}
+              alt=""
+            />
           </div>
-        </div>
-        <div className="grid grid-cols-12 gap-6">
-          <div className="col-span-8 space-y-4">
-            {data.posts.map(p => <PostCard key={p._id} post={{ ...p, user: data.user }} onChanged={load} />)}
+          <div className="flex flex-col items-center justify-center">
+            <h4 className="text-2xl font-bold">{user.username}</h4>
+            <span className="font-light">{user.desc}</span>
           </div>
-          <div className="col-span-4">
-            <div className="card p-4">
-              <h3 className="font-bold">Amigos</h3>
-              {/* Lista de amigos aqui */}
+          <div className="flex p-4">
+            <div className="flex-[9]">
+              <CreatePost />
+              {posts.map((p) => (
+                <PostCard key={p._id} post={p} />
+              ))}
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

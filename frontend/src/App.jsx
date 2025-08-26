@@ -1,21 +1,38 @@
-import { Routes, Route, Navigate } from "react-router-dom";
-import Login from "./pages/Login.jsx";
-import Register from "./pages/Register.jsx";
-import Home from "./pages/Home.jsx";
-import Profile from "./pages/Profile.jsx";
+import { useContext } from "react";
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
+import { AuthContext } from "./context/AuthContext";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import Profile from "./pages/Profile";
+import Register from "./pages/Register";
 
-function Private({ children }) {
-  const token = localStorage.getItem("token");
-  return token ? children : <Navigate to="/login" />;
-}
+function App() {
+  const { user } = useContext(AuthContext);
 
-export default function App() {
   return (
+    // O Router foi movido para main.jsx, mas o conteúdo das rotas fica aqui.
+    // A sintaxe foi atualizada para a v6 do react-router-dom.
     <Routes>
-      <Route path="/login" element={<Login/>} />
-      <Route path="/register" element={<Register/>} />
-      <Route path="/" element={<Private><Home/></Private>} />
-      <Route path="/profile/:id" element={<Private><Profile/></Private>} />
+      <Route
+        path="/"
+        element={user ? <Home /> : <Navigate to="/register" />}
+      />
+      <Route
+        path="/login"
+        element={user ? <Navigate to="/" /> : <Login />}
+      />
+      <Route
+        path="/register"
+        element={user ? <Navigate to="/" /> : <Register />}
+      />
+      <Route path="/profile/:username" element={<Profile />} />
     </Routes>
-  )
+  );
 }
+
+export default App;

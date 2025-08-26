@@ -1,24 +1,20 @@
-import { useEffect, useState } from "react";
-import { api } from "../api";
-import { Link } from "react-router-dom";
+// A importação incorreta da API foi removida.
 
-export default function Sidebar(){
-  const [users, setUsers] = useState([]);
-  useEffect(() => { api.get("/users/search?q=").then(r => setUsers(r.data.slice(0,8))); }, []);
+export default function Sidebar() {
   return (
-    <div className="card p-4">
-      <h3 className="font-semibold mb-3">Sugestões de amizade</h3>
-      <ul className="space-y-3">
-        {users.map(u => (
-          <li key={u._id} className="flex justify-between items-center">
-            <Link to={`/profile/${u._id}`} className="flex items-center gap-2">
-              <img src={u.avatarUrl || 'https://via.placeholder.com/32'} className="w-8 h-8 rounded-full"/>
-              <span>{u.name}</span>
-            </Link>
-            <button onClick={()=>api.post(`/users/${u._id}/request`)} className="text-sm bg-gray-100 px-2 py-1 rounded">Adicionar</button>
-          </li>
-        ))}
-      </ul>
+    <div className="flex-[3] h-[calc(100vh-50px)] overflow-y-auto sticky top-12">
+      <div className="p-5">
+        <ul className="p-0 m-0 list-none">
+          {/* Itens da lista do Sidebar */}
+        </ul>
+        <button className="w-40 border-none p-2.5 rounded-md font-medium">
+          Mostrar Mais
+        </button>
+        <hr className="my-5" />
+        <ul className="p-0 m-0 list-none">
+          {/* Amigos */}
+        </ul>
+      </div>
     </div>
-  )
+  );
 }

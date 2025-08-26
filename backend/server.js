@@ -1,36 +1,34 @@
-import express from "express";
-import mongoose from "mongoose";
-import dotenv from "dotenv";
-import cors from "cors";
-import path from "path";
-import { fileURLToPath } from "url";
-
-import authRoutes from "./routes/auth.js";
-import postRoutes from "./routes/posts.js";
-import userRoutes from "./routes/users.js";
+const express = require("express");
+const app = express();
+const mongoose = require("mongoose");
+const dotenv = require("dotenv");
+const helmet = require("helmet");
+const morgan = require("morgan");
+const userRoute = require("./routes/users");
+const authRoute = require("./routes/auth");
+const postRoute = require("./routes/posts");
+const cors = require("cors");
 
 dotenv.config();
-const app = express();
-app.use(cors());
-app.use(express.json());
 
-// Config uploads
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-
-// Rotas
-app.use("/api/auth", authRoutes);
-app.use("/api/posts", postRoutes);
-app.use("/api/users", userRoutes);
-
-// Conexão MongoDB
 mongoose
-  .connect(process.env.MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
-  .then(() => {
-    console.log("MongoDB conectado 🚀");
-    app.listen(process.env.PORT || 4000, () => {
-      console.log(`Servidor rodando na porta ${process.env.PORT || 4000}`);
-    });
+  .connect(process.env.MONGO_URL, {
+    useNewUrlParser: true,
+    useUnifiedTopology: true,
   })
-  .catch((err) => console.error("Erro ao conectar no Mongo:", err));
+  .then(() => console.log("Conectado ao MongoDB"))
+  .catch((err) => console.error("Falha ao conectar ao MongoDB", err));
+
+// Middleware
+app.use(cors()); // Adiciona o middleware do CORS
+app.use(express.json());
+app.use(helmet());
+app.use(morgan("common"));
+
+app.use("/api/auth", authRoute);
+app.use("/api/users", userRoute);
+app.use("/api/posts", postRoute);
+
+app.listen(8800, () => {
+  console.log("Servidor backend está rodando na porta 8800!");
+});

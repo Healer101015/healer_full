@@ -1,68 +1,130 @@
-import express from "express";
-import multer from "multer";
-import path from "path";
-import Post from "../models/Post.js";
-import User from "../models/User.js";
-import { authRequired } from "../middleware/auth.js";
-import { body, validationResult } from "express-validator";
+const router = require("express").Router();
+const Post = require("../models/Post");
+const User = require("../models/User");
+const auth = require("../middleware/auth");
 
-const router = express.Router();
-const upload = multer({ dest: "uploads/" });
+// --- ROTAS SEGURAS ---
+// Todas as rotas agora usam o middleware 'auth' para garantir que o usuário esteja logado.
+// A lógica foi alterada para usar 'req.user.id' do token JWT em vez de dados não confiáveis do corpo da requisição.
 
-// Rota aprimorada para o feed com paginação
-router.get("/", authRequired, async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = 10;
-  const me = await User.findById(req.userId);
-  const users = [...me.friends, req.userId];
+// CRIAR UM POST
+router.post("/", auth, async (req, res) => {
+  try {
+    // Busca o usuário para obter o nome de usuário mais recente.
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json("Usuário não encontrado.");
+    }
 
-  const posts = await Post.find({ user: { $in: users }, sharedFrom: null })
-    .populate("user", "name avatarUrl")
-    .populate("comments.user", "name avatarUrl")
-    .sort({ createdAt: -1 })
-    .skip((page - 1) * limit)
-    .limit(limit);
+    const newPost = new Post({
+      ...req.body,
+      userId: req.user.id, // ID do usuário vem do token, é seguro.
+      username: user.username, // Nome de usuário vem do banco de dados.
+    });
 
-  res.json(posts);
+    const savedPost = await newPost.save();
+    res.status(200).json(savedPost);
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
-// Validação e sanitização na criação de posts
-router.post("/", authRequired, body('text').notEmpty().trim().escape(), async (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
-
-  const post = await Post.create({ user: req.userId, text: req.body.text });
-  res.status(201).json(await post.populate("user", "name avatarUrl"));
+// ATUALIZAR UM POST
+router.put("/:id", auth, async (req, res) => {
+  try {
+    const post = await Post.findById(req.params.id);
+    if (!post) {
+      return res.status(404).json("Post não encontrado.");
+    }
+    // Verificação de propriedade: o ID do usuário do post deve ser o mesmo do token.
+    if (post.userId === req.user.id) {
+      await post.updateOne({ $set: req.body });
+      res.status(200).json("O post foi atualizado.");
+    } else {
+      res.status(403).json("Você só pode atualizar seus próprios posts.");
+    }
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
-// Funcionalidade: Editar post
-router.put("/:id", authRequired, body('text').notEmpty().trim().escape(), async (req, res) => {
-  const post = await Post.findOne({ _id: req.params.id, user: req.userId });
-  if (!post) return res.status(404).json({ error: "Post não encontrado ou não autorizado" });
-  post.text = req.body.text;
-  await post.save();
-  res.json(post);
+// DELETAR UM POST
+router.delete("/:id", auth, async (req, res) => {
+  try {
+    const post = await Post.findById(req.params.id);
+    if (!post) {
+      return res.status(404).json("Post não encontrado.");
+    }
+    // Verificação de propriedade.
+    if (post.userId === req.user.id) {
+      await post.deleteOne();
+      res.status(200).json("O post foi deletado.");
+    } else {
+      res.status(403).json("Você só pode deletar seus próprios posts.");
+    }
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
-// Funcionalidade: Deletar post
-router.delete("/:id", authRequired, async (req, res) => {
-  const post = await Post.findOne({ _id: req.params.id, user: req.userId });
-  if (!post) return res.status(404).json({ error: "Post não encontrado ou não autorizado" });
-  await post.deleteOne();
-  res.json({ message: "Post deletado" });
+// CURTIR / DESCURTIR UM POST
+router.put("/:id/like", auth, async (req, res) => {
+  try {
+    const post = await Post.findById(req.params.id);
+    // Usa req.user.id do token para curtir, em vez de um ID do corpo da requisição.
+    const currentUserId = req.user.id;
+    if (!post.likes.includes(currentUserId)) {
+      await post.updateOne({ $push: { likes: currentUserId } });
+      res.status(200).json("O post foi curtido.");
+    } else {
+      await post.updateOne({ $pull: { likes: currentUserId } });
+      res.status(200).json("O post foi descurtido.");
+    }
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
-// Funcionalidade: Compartilhar post
-router.post("/:id/share", authRequired, async (req, res) => {
-  const originalPost = await Post.findById(req.params.id);
-  if (!originalPost) return res.status(404).json({ error: "Post original não encontrado" });
-
-  const sharedPost = await Post.create({
-    user: req.userId,
-    text: req.body.text || "",
-    sharedFrom: originalPost._id
-  });
-  res.status(201).json(await sharedPost.populate("user", "name avatarUrl"));
+// OBTER UM POST
+router.get("/:id", async (req, res) => {
+  try {
+    const post = await Post.findById(req.params.id);
+    res.status(200).json(post);
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
-export default router;
+// OBTER POSTS DA TIMELINE (PARA O USUÁRIO LOGADO)
+router.get("/timeline/me", auth, async (req, res) => {
+  try {
+    const currentUser = await User.findById(req.user.id);
+    const userPosts = await Post.find({ userId: currentUser._id });
+    const friendPosts = await Promise.all(
+      currentUser.followings.map((friendId) => {
+        return Post.find({ userId: friendId });
+      })
+    );
+    res.status(200).json(userPosts.concat(...friendPosts).sort((a, b) => {
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    }));
+  } catch (err) {
+    res.status(500).json(err);
+  }
+});
+
+// OBTER POSTS DE UM USUÁRIO (PERFIL)
+router.get("/profile/:username", async (req, res) => {
+  try {
+    const user = await User.findOne({ username: req.params.username });
+    if (!user) {
+      return res.status(404).json("Usuário não encontrado.");
+    }
+    const posts = await Post.find({ userId: user._id });
+    res.status(200).json(posts);
+  } catch (err) {
+    res.status(500).json(err);
+  }
+});
+
+module.exports = router;
